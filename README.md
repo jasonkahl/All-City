@@ -17,7 +17,7 @@ To play in a browser, open `www/index.html`. Keys: arrows or WASD, Space to pain
 | Chicago | Uptown Theatre, Northwest Tower, Buckingham Fountain, Thalia Hall, Chicago Bee Building | Willis Tower, former Hancock tower, Navy Pier wheel |
 | Minneapolis | Grain Belt Brewhouse, Hennepin Avenue Bridge, First Avenue, Riverside Plaza, Uptown Theater | IDS Center, Stone Arch Bridge |
 
-### The other 26 metro areas (`www/metros.js`)
+### The other 31 metro areas (`www/metros.js`)
 | Metro area | Landmarks (neighborhood) |
 |---|---|
 | Philadelphia | City Hall (Center City), Independence Hall (Old City), Museum of Art (Fairmount), Italian Market (South Philly), Metropolitan Opera House (North Philly) |
@@ -46,15 +46,20 @@ To play in a browser, open `www/index.html`. Keys: arrows or WASD, Space to pain
 | Sacramento | California State Capitol (Downtown), Tower Bridge (Old Sacramento), Sutter's Fort (Midtown), Tower Theatre (Land Park), Guild Theater (Oak Park) |
 | Portland | Union Station (Old Town), St. Johns Bridge (St. Johns), Portland theater sign (Downtown), Hawthorne Bridge (Central Eastside), Bagdad Theater (Hawthorne) |
 | Seattle | Space Needle (Lower Queen Anne), Pike Place Market (Pike Place), Smith Tower (Pioneer Square), Egyptian Theatre (Capitol Hill), Gas Works Park (Wallingford) |
+| Kansas City | Power & Light Building (Downtown), City Market (River Market), Union Station (Crown Center), Gem Theater (18th & Vine), Giralda Tower (Country Club Plaza) |
+| Columbus | LeVeque Tower (Downtown), Ohio Statehouse (Capitol Square), Short North Arches (Short North), St. Mary Church (German Village), Lincoln Theatre (King-Lincoln) |
+| Cleveland | Terminal Tower (Public Square), Playhouse Square chandelier (Playhouse Square), West Side Market (Ohio City), Detroit–Superior Bridge (The Flats), Capitol Theatre (Detroit–Shoreway) |
+| Indianapolis | Indiana Statehouse (Downtown), Union Station (Wholesale District), Walker Theatre (Indiana Avenue), Fountain Square Theatre (Fountain Square), Speedway pagoda (Speedway) |
+| Nashville | Ryman Auditorium (Lower Broadway), Union Station (The Gulch), The Parthenon (Centennial Park), Tennessee State Capitol (Capitol Hill), Marathon Motor Works (Marathon Village) |
 
 These are built from shared parts (theater, tower, capitol, bridge and so on), so treat them as likenesses, not scale models. To add a metro area, add a line to `list`: name, region, mood, wall colors, transit, then five `[neighborhood, landmark]` pairs. Put it at the end of `list`. Never change the `seed` or order of existing cities: saved pieces depend on their streets.
 
-They are drawn from scratch without logos. Some of these names and likenesses (for example the Hollywood Sign, Yankee Stadium, Fenway Park and the Space Needle) are trademarked: check them before a commercial release.
+They are drawn from scratch without logos. Some of these names and likenesses (for example the Hollywood Sign, Yankee Stadium, Fenway Park, the Space Needle and the Speedway pagoda) are trademarked: check them before a commercial release.
 
-Winning a city takes 4 spots in each of its 5 neighborhoods, plus 3 train cars and 2 cop cars. Winning every city in a region wins the region; all 30 is All Country.
+Winning a city takes 4 spots in each of its 5 neighborhoods, plus 3 train cars and 2 cop cars. Winning every city in a region wins the region; all 35 is All Country.
 
 ## Tuning (top of `www/game.js`)
-- `CITIES`: districts, skies, signs, transit type and cop speed. The other 26 metro areas are in `www/metros.js`.
+- `CITIES`: districts, skies, signs, transit type and cop speed. The other 31 metro areas are in `www/metros.js`.
 - `STYLES`: base points, cans, unlock rep and paint layers for each kind of piece.
 - `SPOTS`: point multiplier per surface. `PALS`: colour schemes. `NIGHT`: length of a night in seconds.
 - `NEED`, `NEED_TRAIN`, `NEED_COP`: what it takes to go All City.
