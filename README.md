@@ -71,6 +71,9 @@ Winning a city takes 4 spots in each of its 5 neighborhoods, plus 3 train cars a
 ## Soundtrack (`www/music.js`)
 Nine original hip hop instrumentals, generated live from note patterns. There are no samples or recordings, so nothing to license. `TRACKS` holds the beats and `HOME` says which ones each region starts with. Each city plays them in its own key, and a tense layer comes in when cops give chase.
 
+## People (`www/people.js`)
+`LOOKS` lists what the neighbors wear; the first five are the ones who tend to notice you. `UNI` and `CITY` set police uniforms by city, and cold cities add patrol jackets and knit caps. Clothes, faces and gear are small SVG paths that face right. Looks are picked when a night starts and last until it ends.
+
 ## Look
 - `AMB`, `LAMP`, `WET`, `SKY`: darkness, street-lamp colour, road reflections and sky for each city.
 - `paintLot` draws the buildings, `lights` the light map, `person` the people, `age` how paint sinks into a surface.
