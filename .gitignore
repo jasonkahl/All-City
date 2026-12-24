@@ -1,0 +1,12 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+*.ipa
+*.zip
+node_modules/
+.env
+.env.*
+*.p12
+*.mobileprovision

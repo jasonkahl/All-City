@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All City</title>
+<meta name="claude:search" content="All City, a touch-first graffiti stealth game for phones. You play a writer out after midnight in New York, Los Angeles, Chicago or Minneapolis, tracing your own tag onto walls, rooftops, trains and cop cars while dodging patrols and nosy pedestrians. Side-scrolling illustrated night streets with a cutaway subway below. A street art arcade game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Game view"></canvas>
+
+<div id="hud" hidden>
+  <div class="row">
+    <div><b id="pts">0</b><small id="place"></small></div>
+    <div class="mid"><b id="clock">12:00</b><span id="heat" role="img" aria-label="Heat 0 of 5"></span></div>
+    <div class="right"><span id="cans"></span><button id="pauseBtn" aria-label="Pause"><i></i><i></i></button></div>
+  </div>
+  <canvas id="line"></canvas>
+  <p id="toast" role="status"></p>
+</div>
+
+<div id="acts" hidden>
+  <button id="climbBtn">Climb</button>
+  <button id="hideBtn">Hide</button>
+  <button id="paintBtn" class="hot">Paint</button>
+</div>
+
+<section id="panel" hidden>
+  <div id="pick">
+    <header><h2 id="spotName"></h2><button id="pickX" class="ghost">Walk away</button></header>
+    <div id="styles"></div>
+    <div id="pals" role="group" aria-label="Paint colours"></div>
+  </div>
+  <div id="spray" hidden>
+    <header><h2 id="stepName"></h2><span id="steps"></span></header>
+    <canvas id="wall"></canvas>
+    <div class="row"><button id="bail">Drop it and run</button><p id="stepTip"></p></div>
+  </div>
+</section>
+
+<main id="menu">
+  <div id="menuIn">
+    <h1><canvas id="logo" role="img" aria-label="All City"></canvas></h1>
+    <label for="tagName">Your tag</label>
+    <input id="tagName" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <canvas id="tagView" aria-hidden="true"></canvas>
+    <h2>Pick tonight's city</h2>
+    <div id="cities"></div>
+    <p id="country"></p>
+    <div class="row"><button id="bookBtn">Black book</button><button id="helpBtn">How to play</button><button id="sndBtn">Sound on</button></div>
+  </div>
+</main>
+
+<div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle"><div>
+  <canvas id="mArt" hidden></canvas>
+  <h2 id="mTitle"></h2><div id="mBody"></div><div id="mBtns"></div>
+</div></div>
+<script src="game.js"></script>
+</body>
+</html>
