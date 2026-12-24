@@ -48,7 +48,7 @@ const PALS = [
   { n: 'Lime', a: '#e9ff70', b: '#22a852', o: '#06180f', d: '#6a2a8c', c: '#fff', k: '#f39ad0' },
   { n: 'Ocean', a: '#a8f3ff', b: '#1566d6', o: '#050d26', d: '#ef6a1f', c: '#fff', k: '#ffd98a' },
 ];
-const SPOTS = { wall: ['Brick wall', 1, 4], roof: ['Rooftop', 1.5, 4], board: ['Billboard', 2, 4], subway: ['Subway car', 2.2, 4], el: ['Elevated train', 2.4, 4], freight: ['Freight car', 1.8, 4], cop: ['Cop car', 3.5, 2] };
+const SPOTS = { wall: ['Brick wall', 1, 4], roof: ['Rooftop', 1.5, 4], board: ['Billboard', 2, 4], subway: ['Subway car', 2.2, 4], el: ['Elevated train', 2.4, 4], freight: ['Freight car', 1.8, 4], cop: ['Cop car', 3.5, 2], mark: ['Landmark', 3, 4] };
 const isTrain = t => t === 'subway' || t === 'el' || t === 'freight';
 
 /* ───────── save ───────── */
@@ -62,7 +62,7 @@ const progress = c => {
   const ps = Object.values(done(c)), d = [0, 0, 0, 0, 0];
   ps.forEach(p => d[p.d]++);
   const train = ps.filter(p => isTrain(p.t)).length, cop = ps.filter(p => p.t === 'cop').length;
-  return { d, train, cop, all: d.every(n => n >= NEED) && train >= NEED_TRAIN && cop >= NEED_COP };
+  return { d, train, cop, mark: ps.filter(p => p.t === 'mark').length, all: d.every(n => n >= NEED) && train >= NEED_TRAIN && cop >= NEED_COP };
 };
 
 /* ───────── lettering engine: every piece is drawn from these skeletons ───────── */
@@ -208,8 +208,11 @@ function buildCity(id) {
   let x = 60;
   const spot = (d, k, t, sx, lvl, y, sw, sh) => w.spots.push({ id: d + '-' + k, d, t, x: sx, lvl, y, w: sw, h: sh });
   for (let d = 0; d < 5; d++) {
-    const x0 = x, kinds = shuffle(['wall', 'alley', 'roof', 'transit', 'shop', 'cop', 'board'], r); if (d === 2) kinds.splice(3, 0, 'home');
+    const x0 = x, kinds = shuffle(['wall', 'alley', 'roof', 'transit', 'shop', 'cop', 'board'], r); if (d === 2) kinds.splice(3, 0, 'home'); kinds.splice(5, 0, 'mark');
     for (const k of kinds) {
+      if (k === 'mark') { // kept off the shared random stream so older saves keep their streets
+        const lot = { k, x, d, w: LANDMARKS.w, r: 500 + d, m: LANDMARKS[id][d] }; spot(d, k, 'mark', x + lot.w - 92, street, -80, 150, 66); w.hides.push({ x: x + lot.w - 8, lvl: street, k: 'gap' }); w.lots.push(lot); x += lot.w + 6; continue;
+      }
       const lot = { k, x, d, col: pick(C.walls, r), r: Math.floor(r() * 1e6), sign: pick(C.signs, r) };
       if (k === 'wall' || k === 'shop' || k === 'home') {
         lot.w = k === 'home' ? 170 : 240 + r() * 50; lot.h = k === 'home' ? 200 : 296 + Math.floor(r() * 3) * 84;
@@ -258,12 +261,12 @@ let P;
 function startNight(city) {
   G.city = city; W = buildCity(city); populate();
   P = mkGuy('me', W.home + 40, W.street, { dir: 1, hid: null, cans: 10, seenHide: false, auto: 0 });
-  Object.assign(G, { mode: 'play', t: 0, clock: 0, heat: 0, carry: 0, log: [], cruiser: 14, paint: null, shake: 0, near: {}, lastD: -1, bustT: 0, unseen: true, heliT: 0 });
+  Object.assign(G, { mode: 'play', t: 0, clock: 0, heat: 0, carry: 0, log: [], cruiser: 14, paint: null, shake: 0, near: {}, lastD: -1, bustT: 0, unseen: true, heliT: 0, mark: null });
   W.cans.forEach(c => c.got = false);
   $('menu').hidden = true; $('hud').hidden = $('acts').hidden = false; hudKey = '';
   if (!S.seen) { S.seen = true; save(); help(); } else toast('Get up. Get home before dawn.');
 }
-const NIGHT = 330;
+const NIGHT = 370;
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2300); };
 const addHeat = n => { G.heat = clamp(G.heat + n, 0, 5); G.unseen = false; };
 
@@ -376,16 +379,18 @@ function update(dt) {
   if (G.heat >= 3) { G.heli = lerp(G.heli ?? P.x - 500, P.x + Math.sin(G.t * .7) * 230, dt * 1.2); const on = Math.abs(G.heli - P.x) < 42 && P.y <= 0 && !P.hid; G.heliT = on ? G.heliT + dt : 0; if (G.heliT > .7) { G.heliT = -4; toast('Chopper has you lit'); addHeat(.4); dispatch(1); W.cops.forEach(c => { if (Math.abs(c.x - P.x) < 600) { c.lx = P.x; c.ll = targetLvl(); setChase(c); } }); } } else G.heli = undefined;
   for (const c of W.cans) if (!c.got && c.lvl === P.lvl && !P.lad && Math.abs(c.x - P.x) < 18 && P.cans < 12) { c.got = true; P.cans = Math.min(12, P.cans + 4); toast('Racked 4 cans'); tone(700, .12, .2, 'square', 1200); buzz('light'); }
   const d = W.dist.findIndex(d => P.x < d.x1); if (d !== G.lastD && d >= 0) { if (G.lastD >= 0) toast(W.dist[d].name); G.lastD = d; }
+  const mk0 = W.lots.find(l => l.m && P.x > l.x && P.x < l.x + l.w); if (mk0 !== G.mark) { G.mark = mk0; if (mk0 && !P.lad) toast(mk0.m.name); }
   G.near = P.lad || P.hid ? {} : { spot: W.spots.filter(s => s.lvl === P.lvl && Math.abs(s.x - P.x) < s.w / 2 + 6).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0], hide: W.hides.find(h => h.lvl === P.lvl && Math.abs(h.x - P.x) < 30), lad: ladderNear(0), home: P.lvl === W.street && Math.abs(P.x - W.home) < 28 && (G.log.length || G.clock > 20) };
 }
 
 /* ───────── painting ───────── */
+const placeName = (t, c, d) => t === 'mark' ? LANDMARKS[c][d].name : SPOTS[t][0];
 const value = (sp, s) => STYLES[s].base * complexity(S.name) * SPOTS[sp.t][1];
 function openPaint() {
   const sp = G.near.spot; if (!sp || G.paint) return;
   G.paint = { sp, live: false }; P.x = clamp(P.x, sp.x - sp.w * .4, sp.x + sp.w * .4);
   $('panel').hidden = $('pick').hidden = false; $('spray').hidden = $('acts').hidden = true;
-  $('spotName').textContent = SPOTS[sp.t][0] + ' ×' + SPOTS[sp.t][1];
+  $('spotName').textContent = placeName(sp.t, G.city, sp.d) + ' ×' + SPOTS[sp.t][1];
   drawPick();
 }
 function drawPick() {
@@ -473,9 +478,10 @@ function drawWall(dt = 0) {
 }
 function surface(k, t, w, h, z, ox, oy) { // same materials as the street, up close
   const on = (n, s, a) => { PAT[n].setTransform(new DOMMatrix([s * z, 0, 0, s * z, ox, oy])); k.globalAlpha = a; k.fillStyle = PAT[n]; k.fillRect(0, 0, w, h); k.globalAlpha = 1; };
-  k.fillStyle = { wall: '#989488', roof: '#8f8a7e', board: '#cfc7b2', subway: '#a4abad', el: '#a4abad', freight: '#7d3f2b', cop: '#dcddd8' }[t]; k.fillRect(0, 0, w, h);
+  k.fillStyle = { wall: '#989488', roof: '#8f8a7e', board: '#cfc7b2', mark: '#9c7b50', subway: '#a4abad', el: '#a4abad', freight: '#7d3f2b', cop: '#dcddd8' }[t]; k.fillRect(0, 0, w, h);
   if (t === 'wall' || t === 'roof') on('brick', .25, .9);
   if (t === 'subway' || t === 'el') for (let y = oy % (3.7 * z) - 3.7 * z; y < h; y += 3.7 * z) { const e = k.createLinearGradient(0, y, 0, y + 3.7 * z); e.addColorStop(0, '#00000038'); e.addColorStop(.35, '#ffffff38'); e.addColorStop(1, '#00000010'); k.fillStyle = e; k.fillRect(0, y, w, 3.7 * z); }
+  if (t === 'mark') for (let x = ox % (37.5 * z) - 37.5 * z; x < w; x += 37.5 * z) { k.fillStyle = '#0006'; k.fillRect(x, 0, 2, h); k.strokeStyle = '#5a3d1e40'; k.lineWidth = 1.2; for (let i = 1; i < 7; i++) { k.beginPath(); k.moveTo(x + i * 5.4 * z, 0); k.quadraticCurveTo(x + i * 5.4 * z + 9 * Math.sin(i + x), h / 2, x + i * 5.4 * z, h); k.stroke(); } }
   if (t === 'freight') for (let x = ox % (8.4 * z) - 8.4 * z; x < w; x += 8.4 * z) { const e = k.createLinearGradient(x, 0, x + 8.4 * z, 0); e.addColorStop(0, '#ffffff24'); e.addColorStop(1, '#00000050'); k.fillStyle = e; k.fillRect(x, 0, 8.4 * z, h); }
   on('grain', .3, .9); on('grime', .6, 1); const v = k.createRadialGradient(w * .5, h * .42, h * .2, w * .5, h * .5, w * .75); v.addColorStop(0, '#fff2d61c'); v.addColorStop(1, '#0a0c10a8'); k.fillStyle = v; k.fillRect(0, 0, w, h);
 }
@@ -523,6 +529,12 @@ function layer(city, kind, v) {
       const px = kind === 'far' ? 3.4 : 6, py = kind === 'far' ? 5 : 9.5; for (let yy = -bh + 5; yy < -8; yy += py) { const row = r() < .08 ? .5 : lit; for (let xx = x + 3; xx < x + bw - 3; xx += px) { const q = r(); if (q < row) { g.globalAlpha = .35 + r() * .65; box(q < row * .75 ? '#ffd9a0' : '#cfe4ff', xx, yy, px * .5, py * .42); g.globalAlpha = 1; } } }
     };
     if (kind === 'far') { if (city === 'la') { g.fillStyle = un('#241a20'); g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= 900; x += 20) g.lineTo(x, -58 - Math.sin(x / 143) * 26 - Math.sin(x / 57) * 9); g.lineTo(900, 0); g.fill(); for (let i = 0; i < 260; i++) { g.globalAlpha = r() * .8; box('#ffd9a0', r() * 900, -6 - r() * 52, 1.4, 1.4); } g.globalAlpha = 1; } FAR[city].forEach(([x, bw, bh]) => tower(x + 60, bw, bh, .13)); if (city === 'msp') for (let i = 0; i < 6; i++) { box(base, 330 + i * 27, -94, 25, 94); g.fillStyle = base; g.beginPath(); g.arc(342.5 + i * 27, -94, 12.5, 0, 7); g.fill(); } }
+    if (kind === 'far') { g.strokeStyle = g.fillStyle = base; g.lineWidth = 2;
+      if (city === 'nyc') { const X = 880; poly(base, X - 13, 0, X - 9, -40, X + 9, -40, X + 13, 0); poly(base, X - 7, -40, X - 4, -84, X + 5, -84, X + 7, -40); disc(base, X, -89, 4); for (let i = 0; i < 5; i++) poly(base, X - 1, -91, X - 7 + i * 3.5, -100, X + 1, -91); g.lineWidth = 3; g.beginPath(); g.moveTo(X + 3, -80); g.lineTo(X + 10, -106); g.stroke(); g.fillStyle = '#ffd27a'; g.fillRect(X + 8.6, -112, 3, 5); } // Statue of Liberty
+      if (city === 'la') { box(base, 232, -96, 62, 16); for (const [X, q] of [[240, 7], [263, 12], [286, 7]]) { g.beginPath(); g.arc(X, -96, q, 3.14, 0); g.fill(); } for (let i = 0; i < 9; i++) box('#ffd9a0', 236 + i * 6.4, -90, 2, 6); } // Griffith Observatory
+      if (city === 'chi') { const X = 868, Y = -52; g.beginPath(); g.arc(X, Y, 30, 0, 7); g.stroke(); g.lineWidth = 1; for (let i = 0; i < 12; i++) { const a = i * .5236; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(a) * 30, Y + Math.sin(a) * 30); g.stroke(); disc('#ffe0b0', X + Math.cos(a) * 30, Y + Math.sin(a) * 30, 1.6); } g.lineWidth = 3; g.beginPath(); g.moveTo(X - 16, 0); g.lineTo(X, Y); g.lineTo(X + 16, 0); g.stroke(); } // Centennial Wheel, Navy Pier
+      if (city === 'msp') { box(base, 640, -34, 260, 9); for (let i = 0; i < 8; i++) { box(base, 640 + i * 33, -28, 8, 28); g.lineWidth = 5; g.beginPath(); g.arc(660.5 + i * 33, -12, 14.5, 3.14, 0); g.stroke(); } for (let i = 0; i < 9; i++) disc('#ffe6c4', 650 + i * 29, -37, 1.3); } // Stone Arch Bridge
+    }
     else for (let x = 0; x < w;) { const bw = 52 + r() * 60, bh = 120 + r() * 190; tower(x, Math.min(bw, w - x) + 1, bh, .1); if (city === 'nyc' && r() < .5) tank(x + 14, -bh, base); if (r() < .5) { box(base, x + bw * .6, -bh - 12, 12, 12); box(base, x + bw * .5, -bh - 26, 1.2, 26); } x += bw; }
     g.fillStyle = grad(0, -150, 0, 0, un(S0[2]) + '00', un(S0[2]) + (kind === 'far' ? 'b0' : '70')); g.globalCompositeOperation = 'source-atop'; g.fillRect(0, -150, w, 150); g.globalCompositeOperation = 'source-over';
   }); const o = { c, w, h }; sprites.set(id, o); return o;
@@ -589,9 +601,15 @@ function train(l, y, t) {
   }
 }
 function chainlink(x, w, h) { g.save(); g.beginPath(); g.rect(x, -h, w, h); g.clip(); g.strokeStyle = '#8d959355'; g.lineWidth = .8; g.beginPath(); for (let k = 0; k < w + h; k += 7) { g.moveTo(x + k, -h); g.lineTo(x + k - h, 0); g.moveTo(x + w - k, -h); g.lineTo(x + w - k + h, 0); } g.stroke(); g.restore(); }
+const kit = l => ({ g, box, poly, disc, grad, shade, text, tex, rng, palm, lit: (x, y, w, h, c) => l.lit.push([x, y, w, h, c]), awning: (x, w, y, c, t) => awning(l, x, w, y, c, t) });
+function plywood(x) { // site hoarding beside every landmark
+  box('#9c7b50', x, -88, 166, 88); tex('grain', x, -88, 166, 88, .3, 1); tex('grime', x, -88, 166, 88, .5, .8); g.strokeStyle = '#5a3d1e50'; g.lineWidth = .6; for (let i = 0; i < 30; i++) { const X = x + 2 + i * 5.5; g.beginPath(); g.moveTo(X, -88); g.quadraticCurveTo(X + 3 * Math.sin(i * 2), -44, X, 0); g.stroke(); } for (let i = 0; i <= 4; i++) box('#0008', x + i * 41.3, -88, 1, 88); box('#7a5e3a', x - 2, -92, 170, 5); contact(x, -87, 166, 5); box('#8c8f8a', x + 4, -10, 158, 2); g.fillStyle = grad(0, -30, 0, 0, '#0000', '#0007'); g.fillRect(x, -30, 166, 30); box('#d98a2a', x + 150, -100, 10, 9); l0(x);
+}
+const l0 = x => disc('#ffb84a', x + 155, -101, 3.4);
 function paintLot(l) {
   const { x, w } = l, C = CITIES[G.city], r0 = rng(l.r + 9); l.lit = [];
-  if (['wall', 'shop', 'home'].includes(l.k)) {
+  if (l.m) { l.m.draw(x, w, kit(l)); plywood(x + w - 175); l.lit.push([x + w - 25, -105, 10, 9, '#ffb84a']); }
+  else if (['wall', 'shop', 'home'].includes(l.k)) {
     const r = facade(l, l.h); windows(l, -l.h + 34, -112, r); box(G.city === 'la' ? shade(l.col, 1.1) : '#978d7d', x - 2, -110, w + 4, 6); contact(x, -104, w, 10); stain(x + 10, -104, w - 30, 40, .3); box('#6f6a60', x, -12, w, 12); tex('grime', x, -12, w, 12, .4, 1);
     if (l.k === 'wall') { box('#55574f', x + 10, -64, 13, 21); box('#0005', x + 21, -64, 2, 21); disc('#8b8f86', x + 16.5, -56, 4); box('#4a4b46', x + 15, -43, 3, 43); box('#7e2a22', x + w - 30, -24, 11, 6); box('#7e2a22', x + w - 26, -22, 3, 22); if (r0() < .7) bags(x + w - 62, r0); }
     else if (l.k === 'home') { door(l, l.door, true); box('#23100f', l.door - 37, -104, 74, 21); text('Crash pad', l.door, -88, 16, '#ff9fb9'); l.lit.push([l.door - 36, -103, 72, 19, '#ff7f9f']); bags(x + 10, r0, 2); box('#77736a', x + w - 40, -40, 20, 30); box('#4a4844', x + w - 38, -38, 16, 12); }
@@ -621,7 +639,7 @@ function paintLot(l) {
 }
 function lotSprite(l) {
   let q = sprites.get(l); if (q) { sprites.delete(l); sprites.set(l, q); return q; }
-  const top = { wall: l.h + 16, shop: l.h + 16, home: l.h + 16, roof: l.h + 122, board: l.h + 126, alley: 256, cop: G.city === 'la' ? 280 : 152, transit: l.t === 'subway' ? 98 : l.t === 'el' ? 268 : 188 }[l.k], k = Math.min(2.4, G.cam.s * dpr), m = 8, c = mk((l.w + m * 2) * k, top * k);
+  const top = { wall: l.h + 16, shop: l.h + 16, home: l.h + 16, roof: l.h + 122, board: l.h + 126, alley: 256, cop: G.city === 'la' ? 280 : 152, mark: l.m?.h, transit: l.t === 'subway' ? 98 : l.t === 'el' ? 268 : 188 }[l.k], k = Math.min(2.4, G.cam.s * dpr), m = 8, c = mk((l.w + m * 2) * k, top * k);
   paintTo(c, () => { g.scale(k, k); g.translate(-l.x + m, top); paintLot(l); }); q = { c, x: l.x - m, y: -top, w: l.w + m * 2, h: top }; sprites.set(l, q);
   let n = 0; for (const key of sprites.keys()) if (typeof key === 'object') n++; if (n > 14) for (const key of sprites.keys()) if (typeof key === 'object') { sprites.delete(key); break; } return q;
 }
@@ -694,6 +712,7 @@ function lights(L, R, T, B, s, lots, lamps) {
   const A = AMB[G.city], q = .25 * s, c = lg, rgb = (k, b = 1) => `rgb(${k.map(v => Math.round(v * b * 255)).join()})`; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = rgb(A); c.fillRect(0, 0, lm.width, lm.height); c.setTransform(q, 0, 0, q, -L * q, -T * q); c.fillStyle = 'rgb(120,116,112)'; c.fillRect(L, 81, R - L, Math.max(0, B - 81));
   c.globalCompositeOperation = 'lighter'; const G2 = (x, y, r, col, a, ry) => glow(x, y, r, col, a, ry, c);
   for (const l of lots) { for (const [x, y, w, h, col, t] of l.lit) { if (t === 'subway') continue; c.globalAlpha = .75; c.fillStyle = col; c.fillRect(x, y, w, h); c.globalAlpha = 1; if (!t) G2(x + w / 2, y + h / 2, 44, col, .3); }
+    if (l.m) { for (const [x, y, r, col, a, ry] of l.m.flood(l.x, l.w)) G2(x, y, r, col, a, ry); G2(l.x + l.w - 92, -60, 130, '#ffdca0', .4, 80); }
     if (l.k === 'board') for (const X of [70, 135, 200]) G2(l.x + X, -l.h - 48, 88, '#fff0cc', .62, 92); if (l.k === 'home') G2(l.door, -60, 110, '#ff8fa8', .42); if (l.k === 'alley') G2(l.x + 105, -130, 100, '#ffdca0', .45, 120); if (l.k === 'cop') G2(l.car, -30, 150, '#ffdca0', .3, 80); if (l.k === 'roof') G2(l.x + 128, -l.h - 50, 130, LAMP[G.city], .36, 80);
     if (l.t === 'el') G2(l.x + 250, ELY - 50, 300, '#e9efff', .45, 100); if (l.t === 'freight') G2(l.x + 250, -70, 300, LAMP[G.city], .3, 120);
     if (l.t === 'subway') { const y = UNDER - 132; c.fillStyle = 'rgb(105,112,104)'; c.fillRect(l.x, y, l.w, 148); for (let i = 0; i < 4; i++) G2(l.x + 83 + i * 110, y + 20, 130, '#f3f8e6', .5, 120); (l.tlit || []).forEach(([x, y, w, h, col]) => { c.globalAlpha = .4; c.fillStyle = col; c.fillRect(x, y, w, h); c.globalAlpha = 1; }); for (const X of [26, l.w - 26]) G2(l.x + X, 30, 40, '#eef6dd', .5, 120); } }
@@ -711,7 +730,7 @@ function draw() {
   c.ax = lerp(c.ax ?? ax, ax, .15); c.ay = lerp(c.ay ?? ay, ay, .15); const tx = G.mode === 'menu' ? 900 + (G.t * 16) % (W.w - 1800) : P.x + (pn ? 0 : P.dir * 26), ty = G.mode === 'menu' ? 0 : P.y;
   if (G.snap || Math.abs(c.x - tx) > 900) { c.x = tx; c.y = ty; G.snap = false; } c.x = lerp(c.x, tx, .09); c.y = lerp(c.y, ty, .1); const say = G.mode === 'menu' ? vh * .47 : c.ay, half = vw / 2 / s; if (G.mode === 'play' && !pn) c.x = clamp(c.x, half, W.w - half);
   const L = c.x - c.ax / s, R = L + vw / s, T = c.y - say / s, B = T + vh / s, world = () => g.setTransform(dpr * s, 0, 0, dpr * s, -L * s * dpr, -T * s * dpr), vis = (x, m = 60) => x > L - m && x < R + m, live = G.mode !== 'menu';
-  world(); if (T < 0) sky(L, R, Math.min(T, -200)); const lots = W.lots.filter(l => l.x < R + 40 && l.x + l.w > L - 40), lamps = []; for (let x = Math.floor(L / 340) * 340 - 170; x < R + 240; x += 340) lamps.push(x);
+  world(); if (T < 0) sky(L, R, Math.min(T, -200)); const lots = W.lots.filter(l => l.x < R + 40 && l.x + l.w > L - 40), lamps = []; for (let x = Math.floor(L / 340) * 340 - 170; x < R + 240; x += 340) if (!W.lots.some(l => l.m && x > l.x + 10 && x < l.x + l.w - 20)) lamps.push(x);
   if (T < 10) for (const l of lots) { const q = lotSprite(l); g.drawImage(q.c, q.x, q.y, q.w, q.h); } else lots.forEach(l => l.lit ||= []); ground(L, R, B);
   for (const l of lots) if (l.t === 'subway') { const q = tunnelSprite(l); g.drawImage(q.c, q.x, q.y, q.w, q.h); for (const X of [l.x + 26, l.x + l.w - 26]) { box('#33322e', X - 16, 0, 32, UNDER - 130); box('#191a19', X - 12, 0, 24, UNDER - 128); } }
   W.ladders.forEach(l => vis(l.x) && ladder(l));
@@ -759,7 +778,7 @@ function hud() {
   // transit-map progress line
   const c = $('line'), w = c.clientWidth, q = Math.min(2, dpr); if (c.width !== Math.round(w * q)) { c.width = Math.round(w * q); c.height = 20 * q; } const k = c.getContext('2d'); k.setTransform(q, 0, 0, q, 0, 0); k.clearRect(0, 0, w, 20); const X = x => 6 + x / W.w * (w - 12), pr = progress(G.city).d;
   W.dist.forEach((d, i) => { k.fillStyle = pr[i] >= NEED ? '#ff4f86' : '#ffffff55'; k.fillRect(X(d.x0) + 1, 9, X(d.x1) - X(d.x0) - 3, 3); });
-  for (const s of W.spots) { const y = s.lvl.y < 0 ? 5 : s.lvl.y > 0 ? 16 : 10.5; k.fillStyle = s.art ? '#ff4f86' : '#f6f1e7'; k.beginPath(); k.arc(X(s.x), y, s.art ? 3.2 : 2, 0, 7); k.fill(); }
+  for (const s of W.spots) { if (s.t === 'mark') { k.fillStyle = s.art ? '#ff4f86' : '#ffd27a'; const x = X(s.x); k.beginPath(); k.moveTo(x, 5.5); k.lineTo(x + 5, 10.5); k.lineTo(x, 15.5); k.lineTo(x - 5, 10.5); k.fill(); continue; } const y = s.lvl.y < 0 ? 5 : s.lvl.y > 0 ? 16 : 10.5; k.fillStyle = s.art ? '#ff4f86' : '#f6f1e7'; k.beginPath(); k.arc(X(s.x), y, s.art ? 3.2 : 2, 0, 7); k.fill(); }
   k.fillStyle = '#3ddc97'; k.fillRect(X(W.home) - 3, 6, 6, 9); k.fillStyle = '#fff'; k.beginPath(); k.moveTo(X(P.x), 11); k.lineTo(X(P.x) - 5, 1); k.lineTo(X(P.x) + 5, 1); k.fill();
 }
 
@@ -771,9 +790,9 @@ function modal(title, body, btns, art) {
 const para = (b, ...t) => t.forEach(s => { const p = document.createElement('p'); if (Array.isArray(s)) { p.className = 'r'; s.forEach(x => { const e = document.createElement('span'); e.textContent = x; p.append(e); }); } else p.textContent = s; b.append(p); });
 function help() {
   const was = G.mode; if (was === 'play') G.mode = 'pause';
-  modal('How to get up', b => para(b, 'Drag anywhere to walk, push further to run. Fire escapes and stairs take you to rooftops, train platforms and the subway.', 'Stand at a wall, train or cop car and hit Paint. Trace the letters. Tags are quick. Pieces and wildstyles take longer and pay far more.', 'Flashlights are cops. A ring over someone\'s head means they have noticed. If a pedestrian\'s ring fills, they call it in.', 'Walk past cops. If you sprint close behind one, they hear you and turn around.', 'Break line of sight, then hide in a doorway or behind a dumpster. Every roof has two ladders.', 'Get back to the crash pad to bank your points with a bonus. Get caught and you lose half.', `All City: ${NEED} spots in all five districts, including ${NEED_TRAIN} train cars and ${NEED_COP} cop cars. Take all four cities to go All Country.`), [[was === 'play' ? 'Hit the street' : 'Got it', () => { if (was === 'play') G.mode = 'play'; }, true]]);
+  modal('How to get up', b => para(b, 'Drag anywhere to walk, push further to run. Fire escapes and stairs take you to rooftops, train platforms and the subway.', 'Stand at a wall, train or cop car and hit Paint. Trace the letters. Tags are quick. Pieces and wildstyles take longer and pay far more.', 'Flashlights are cops. A ring over someone\'s head means they have noticed. If a pedestrian\'s ring fills, they call it in.', 'Walk past cops. If you sprint close behind one, they hear you and turn around.', 'Break line of sight, then hide in a doorway or behind a dumpster. Every roof has two ladders.', 'Every neighborhood has a real landmark. The plywood beside it pays triple.', 'Get back to the crash pad to bank your points with a bonus. Get caught and you lose half.', `All City: ${NEED} spots in all five districts, including ${NEED_TRAIN} train cars and ${NEED_COP} cop cars. Take all four cities to go All Country.`), [[was === 'play' ? 'Hit the street' : 'Got it', () => { if (was === 'play') G.mode = 'play'; }, true]]);
 }
-const goal = (b, c) => { const p = progress(c); CITIES[c].districts.forEach((n, i) => para(b, [n, p.d[i] >= NEED ? 'Yours' : p.d[i] + ' of ' + NEED])); para(b, ['Train cars', Math.min(p.train, NEED_TRAIN) + ' of ' + NEED_TRAIN], ['Cop cars', Math.min(p.cop, NEED_COP) + ' of ' + NEED_COP]); };
+const goal = (b, c) => { const p = progress(c); CITIES[c].districts.forEach((n, i) => para(b, [n, p.d[i] >= NEED ? 'Yours' : p.d[i] + ' of ' + NEED])); para(b, ['Train cars', Math.min(p.train, NEED_TRAIN) + ' of ' + NEED_TRAIN], ['Cop cars', Math.min(p.cop, NEED_COP) + ' of ' + NEED_COP], ['Landmarks (bonus)', p.mark + ' of 5']); };
 function pause() { if (G.mode !== 'play') return; G.mode = 'pause'; inp.x = inp.y = 0; stick = null; modal(CITIES[G.city].name, b => goal(b, G.city), [['Keep going', () => G.mode = 'play', true], ['Sound ' + (S.snd ? 'off' : 'on'), () => { sound(); G.mode = 'play'; }], ['End the night here', () => { G.mode = 'play'; endNight('quit'); }]]); }
 function endNight(why) {
   if (G.paint) closePaint(); G.mode = 'over'; stick = null; inp.x = inp.y = 0; $('acts').hidden = true; if (snd.ac) { level(snd.siren, 0); level(snd.spray, 0); }
@@ -796,7 +815,7 @@ function drawMenu() {
 }
 $('tagName').oninput = e => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7); e.target.value = v; if (v.length >= 2) { S.name = v; save(); artInto($('tagView'), { n: v, s: S.rep >= STYLES.piece.unlock ? 'piece' : 'throw', p: S.pal }); } };
 $('tagName').onblur = e => { e.target.value = S.name; window.scrollTo(0, 0); }; $('tagName').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-$('bookBtn').onclick = () => { const all = Object.entries(S.pieces).flatMap(([c, o]) => Object.values(o).map(p => ({ ...p, c }))).sort((a, b) => b.pts - a.pts).slice(0, 12); modal('Black book', b => { if (!all.length) return para(b, 'Empty for now. Your best work gets photographed and lands here.'); const d = document.createElement('div'); d.className = 'book'; b.append(d); all.forEach(p => { const f = document.createElement('div'), c = document.createElement('canvas'), t = document.createElement('span'); t.textContent = `${SPOTS[p.t][0]}, ${CITIES[p.c].districts[p.d]}, ${fmt(p.pts)}`; f.append(c, t); d.append(f); artInto(c, p); }); }, [['Close', null, true]]); };
+$('bookBtn').onclick = () => { const all = Object.entries(S.pieces).flatMap(([c, o]) => Object.values(o).map(p => ({ ...p, c }))).sort((a, b) => b.pts - a.pts).slice(0, 12); modal('Black book', b => { if (!all.length) return para(b, 'Empty for now. Your best work gets photographed and lands here.'); const d = document.createElement('div'); d.className = 'book'; b.append(d); all.forEach(p => { const f = document.createElement('div'), c = document.createElement('canvas'), t = document.createElement('span'); t.textContent = `${placeName(p.t, p.c, p.d)}, ${CITIES[p.c].districts[p.d]}, ${fmt(p.pts)}`; f.append(c, t); d.append(f); artInto(c, p); }); }, [['Close', null, true]]); };
 $('helpBtn').onclick = help; $('sndBtn').onclick = () => { audioOn(); sound(); }; $('pauseBtn').onclick = pause;
 $('pickX').onclick = closePaint; $('bail').onclick = commit;
 

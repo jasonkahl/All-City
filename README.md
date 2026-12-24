@@ -9,6 +9,16 @@ Graffiti stealth game for iPhone. The game is plain HTML canvas and JavaScript i
 
 To play in a browser, open `www/index.html`. Keys: arrows or WASD, Space to paint, H to hide, Esc to pause.
 
+## Landmarks (`www/landmarks.js`)
+| City | Neighborhood landmarks | On the skyline |
+|---|---|---|
+| New York | Yankee Stadium, The Unisphere, Washington Square Arch, Brooklyn Bridge, Staten Island Ferry | Empire State Building, Statue of Liberty |
+| Los Angeles | Venice sign, Hollywood Sign, City Hall, Mariachi Plaza, Compton Courthouse | Griffith Observatory |
+| Chicago | Uptown Theatre, Northwest Tower, Buckingham Fountain, Thalia Hall, Chicago Bee Building | Willis Tower, former Hancock tower, Navy Pier wheel |
+| Minneapolis | Grain Belt Brewhouse, Hennepin Avenue Bridge, First Avenue, Riverside Plaza, Uptown Theater | IDS Center, Stone Arch Bridge |
+
+They are drawn from scratch without logos. Some of these names and likenesses (for example the Hollywood Sign and Yankee Stadium) are trademarked: check them before a commercial release.
+
 ## Tuning (top of `www/game.js`)
 - `CITIES`: districts, skies, signs, transit type and cop speed. Add a city here and give it a `LANDMARK` skyline.
 - `STYLES`: base points, cans, unlock rep and paint layers for each kind of piece.
