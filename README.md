@@ -64,6 +64,13 @@ Winning a city takes 4 spots in each of its 5 neighborhoods, plus 3 train cars a
 - `SPOTS`: point multiplier per surface. `PALS`: colour schemes. `NIGHT`: length of a night in seconds.
 - `NEED`, `NEED_TRAIN`, `NEED_COP`: what it takes to go All City.
 
+## Lettering (`www/game.js`)
+- `HAND` is the tag handstyle; `BARS` is the thick-and-thin alphabet behind throw-ups (inflated), pieces (bars and arrows) and wildstyle (angular, interlocked). Points are `x,y,width`; a trailing `c` curves through the point.
+- `FILLS` holds the fill-in patterns. `renderArt` draws backdrop, second outline, 3D, outline, fill and shine. Each spot gets its own mix, and saved pieces redraw in the new style.
+
+## Soundtrack (`www/music.js`)
+Nine original hip hop instrumentals, generated live from note patterns. There are no samples or recordings, so nothing to license. `TRACKS` holds the beats and `HOME` says which ones each region starts with. Each city plays them in its own key, and a tense layer comes in when cops give chase.
+
 ## Look
 - `AMB`, `LAMP`, `WET`, `SKY`: darkness, street-lamp colour, road reflections and sky for each city.
 - `paintLot` draws the buildings, `lights` the light map, `person` the people, `age` how paint sinks into a surface.
