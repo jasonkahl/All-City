@@ -60,6 +60,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;mi
 label{font-size:18px}
 input{font:800 28px 'Barlow Condensed',sans-serif;color:var(--ink);background:#0c1211;border:2px solid var(--line);border-radius:10px;height:54px;width:100%;padding:0 14px;text-transform:uppercase;user-select:text;-webkit-user-select:text}
 #tagView{width:100%;height:92px}
+#regions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#regions button{padding:4px 6px;line-height:1.1}
+#regions button[aria-pressed=true]{background:var(--ink);color:#14201d}
+#regions small{display:block;font-size:14px;opacity:.8}
 #cities{display:grid;gap:8px}
 #cities button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:12px 14px;border-radius:12px;color:#fff}
 #cities b{font-size:26px;font-weight:800;line-height:1}

@@ -25,6 +25,10 @@ const CITIES = {
     walls: ['#86604c', '#6c6a68', '#94785c', '#5a5350'], districts: ['Northeast', 'North Loop', 'Downtown', 'Cedar-Riverside', 'Uptown'],
     transit: ['freight', 'freight', 'el', 'subway', 'freight'], signs: ['Bait shop', 'Juicy burgers', 'Bowling', 'Coffee', 'Records', 'Hotdish'] },
 };
+for (const [id, region] of [['nyc', 'Northeast'], ['la', 'West Coast'], ['chi', 'Midwest'], ['msp', 'Midwest']]) CITIES[id].region = region;
+CITIES.la.palm = CITIES.la.stucco = CITIES.chi.rain = CITIES.nyc.tank = true;
+Object.assign(CITIES, METROS.cities); Object.assign(LANDMARKS, METROS.marks);
+const REGIONS = ['Northeast', 'Midwest', 'South', 'Texas', 'Mountain', 'West Coast'], ALL = Object.keys(CITIES), inRegion = q => ALL.filter(c => CITIES[c].region === q);
 const NEED = 4, NEED_TRAIN = 3, NEED_COP = 2;
 const STYLES = {
   tag: { name: 'Tag', base: 100, cans: 1, unlock: 0, layers: ['ink'] },
@@ -203,7 +207,7 @@ function beat() {
 /* ───────── world building ───────── */
 const UNDER = 262, STREET = 0, ELY = -150;
 function buildCity(id) {
-  const C = CITIES[id], r = rng(id.charCodeAt(0) * 1013 + id.charCodeAt(1) * 77), street = { y: STREET, x0: 0, x1: 0, street: true };
+  const C = CITIES[id], r = rng(C.seed || id.charCodeAt(0) * 1013 + id.charCodeAt(1) * 77), street = { y: STREET, x0: 0, x1: 0, street: true };
   const w = { id, lots: [], levels: [street], ladders: [], spots: [], hides: [], cans: [], dist: [], street, home: 0 };
   let x = 60;
   const spot = (d, k, t, sx, lvl, y, sw, sh) => w.spots.push({ id: d + '-' + k, d, t, x: sx, lvl, y, w: sw, h: sh });
@@ -259,7 +263,7 @@ function populate() {
 }
 let P;
 function startNight(city) {
-  G.city = city; W = buildCity(city); populate();
+  if (city !== G.city) sprites.clear(); G.city = city; W = buildCity(city); populate();
   P = mkGuy('me', W.home + 40, W.street, { dir: 1, hid: null, cans: 10, seenHide: false, auto: 0 });
   Object.assign(G, { mode: 'play', t: 0, clock: 0, heat: 0, carry: 0, log: [], cruiser: 14, paint: null, shake: 0, near: {}, lastD: -1, bustT: 0, unseen: true, heliT: 0, mark: null });
   W.cans.forEach(c => c.got = false);
@@ -512,6 +516,7 @@ const AMB = { nyc: [.54, .6, .64], la: [.68, .56, .56], chi: [.66, .57, .5], msp
 const LAMP = { nyc: '#ffc27a', la: '#ffb566', chi: '#ffa850', msp: '#ffe6c4' };
 const WET = { nyc: .6, la: .14, chi: .68, msp: .3 };
 const SKY = { nyc: ['#0b151c', '#213840', '#6b6650'], la: ['#1a1220', '#4d3040', '#a5633f'], chi: ['#13131a', '#3a302c', '#94643a'], msp: ['#101c30', '#2f4763', '#7c8a98'] };
+for (const c in METROS.look) { const q = METROS.look[c]; SKY[c] = q.sky; AMB[c] = q.amb; LAMP[c] = q.lamp; WET[c] = q.wet; }
 const un = hex => { const n = parseInt(hex.slice(1), 16), a = AMB[G.city]; return '#' + [n >> 16, n >> 8 & 255, n & 255].map((v, i) => clamp(Math.round(v / a[i]), 0, 255).toString(16).padStart(2, '0')).join(''); }; // pre-brighten what the light map will darken
 
 const FAR = { // skyline silhouettes [x, width, height, top]
@@ -520,6 +525,7 @@ const FAR = { // skyline silhouettes [x, width, height, top]
   chi: [[-44, 84, 170], [-44, 56, 226], [-22, 34, 268], [-14, 3, 322], [4, 3, 322], [56, 40, 150], [104, 50, 128], [160, 34, 190], [202, 60, 110], [270, 46, 224], [276, 34, 240], [282, 3, 292], [300, 3, 292], [330, 44, 166], [384, 40, 204], [430, 60, 140], [500, 36, 184], [546, 50, 126], [606, 40, 170], [656, 60, 118], [726, 36, 156], [772, 50, 130]],
   msp: [[-26, 50, 230], [34, 42, 206], [90, 46, 188], [98, 30, 200], [146, 50, 120], [206, 40, 150], [560, 60, 90], [640, 44, 112], [700, 50, 84]],
 };
+const skyline = c => FAR[c] || (FAR[c] = (() => { const r = rng(CITIES[c].seed), mid = 250 + r() * 260, peak = 70 + r() * 90, out = []; for (let x = -50; x < 840; x += 30 + r() * 22) { const e = Math.exp(-(((x - mid) / 190) ** 2)); out.push([x, 28 + r() * 32, 74 + r() * 50 + e * peak * (.5 + r())]); } return out; })());
 function layer(city, kind, v) {
   const id = city + kind + v, hit = sprites.get(id); if (hit) return hit; const w = kind === 'far' ? 900 : 420, h = 360, k = dpr, c = mk(w * k, h * k), r = rng(v * 71 + 11), S0 = SKY[city], a = AMB[city];
   paintTo(c, () => {
@@ -528,14 +534,17 @@ function layer(city, kind, v) {
       box(base, x, -bh, bw, bh); box('#ffffff0a', x, -bh, bw * .3, bh); box('#00000022', x + bw * .75, -bh, bw * .25, bh);
       const px = kind === 'far' ? 3.4 : 6, py = kind === 'far' ? 5 : 9.5; for (let yy = -bh + 5; yy < -8; yy += py) { const row = r() < .08 ? .5 : lit; for (let xx = x + 3; xx < x + bw - 3; xx += px) { const q = r(); if (q < row) { g.globalAlpha = .35 + r() * .65; box(q < row * .75 ? '#ffd9a0' : '#cfe4ff', xx, yy, px * .5, py * .42); g.globalAlpha = 1; } } }
     };
-    if (kind === 'far') { if (city === 'la') { g.fillStyle = un('#241a20'); g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= 900; x += 20) g.lineTo(x, -58 - Math.sin(x / 143) * 26 - Math.sin(x / 57) * 9); g.lineTo(900, 0); g.fill(); for (let i = 0; i < 260; i++) { g.globalAlpha = r() * .8; box('#ffd9a0', r() * 900, -6 - r() * 52, 1.4, 1.4); } g.globalAlpha = 1; } FAR[city].forEach(([x, bw, bh]) => tower(x + 60, bw, bh, .13)); if (city === 'msp') for (let i = 0; i < 6; i++) { box(base, 330 + i * 27, -94, 25, 94); g.fillStyle = base; g.beginPath(); g.arc(342.5 + i * 27, -94, 12.5, 0, 7); g.fill(); } }
+    if (kind === 'far') { if (city === 'la') { g.fillStyle = un('#241a20'); g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= 900; x += 20) g.lineTo(x, -58 - Math.sin(x / 143) * 26 - Math.sin(x / 57) * 9); g.lineTo(900, 0); g.fill(); for (let i = 0; i < 260; i++) { g.globalAlpha = r() * .8; box('#ffd9a0', r() * 900, -6 - r() * 52, 1.4, 1.4); } g.globalAlpha = 1; } skyline(city).forEach(([x, bw, bh]) => tower(x + 60, bw, bh, .13)); if (city === 'msp') for (let i = 0; i < 6; i++) { box(base, 330 + i * 27, -94, 25, 94); g.fillStyle = base; g.beginPath(); g.arc(342.5 + i * 27, -94, 12.5, 0, 7); g.fill(); } }
+    if (kind === 'far' && CITIES[city].icon !== undefined) { // the city's own icon rises out of the skyline
+      const m = LANDMARKS[city][CITIES[city].icon], z = .56, t = mk(460 * z * k, 480 * z * k), dots = []; paintTo(t, () => { g.scale(z * k, z * k); g.translate(0, 480); m.draw(0, 460, kit({ lit: dots })); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .8; box(shade(base, 1.12), 0, -480, 460, 480); g.globalAlpha = 1; }); g.drawImage(t, 610, -480 * z, 460 * z, 480 * z);
+    }
     if (kind === 'far') { g.strokeStyle = g.fillStyle = base; g.lineWidth = 2;
       if (city === 'nyc') { const X = 880; poly(base, X - 13, 0, X - 9, -40, X + 9, -40, X + 13, 0); poly(base, X - 7, -40, X - 4, -84, X + 5, -84, X + 7, -40); disc(base, X, -89, 4); for (let i = 0; i < 5; i++) poly(base, X - 1, -91, X - 7 + i * 3.5, -100, X + 1, -91); g.lineWidth = 3; g.beginPath(); g.moveTo(X + 3, -80); g.lineTo(X + 10, -106); g.stroke(); g.fillStyle = '#ffd27a'; g.fillRect(X + 8.6, -112, 3, 5); } // Statue of Liberty
       if (city === 'la') { box(base, 232, -96, 62, 16); for (const [X, q] of [[240, 7], [263, 12], [286, 7]]) { g.beginPath(); g.arc(X, -96, q, 3.14, 0); g.fill(); } for (let i = 0; i < 9; i++) box('#ffd9a0', 236 + i * 6.4, -90, 2, 6); } // Griffith Observatory
       if (city === 'chi') { const X = 868, Y = -52; g.beginPath(); g.arc(X, Y, 30, 0, 7); g.stroke(); g.lineWidth = 1; for (let i = 0; i < 12; i++) { const a = i * .5236; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(a) * 30, Y + Math.sin(a) * 30); g.stroke(); disc('#ffe0b0', X + Math.cos(a) * 30, Y + Math.sin(a) * 30, 1.6); } g.lineWidth = 3; g.beginPath(); g.moveTo(X - 16, 0); g.lineTo(X, Y); g.lineTo(X + 16, 0); g.stroke(); } // Centennial Wheel, Navy Pier
       if (city === 'msp') { box(base, 640, -34, 260, 9); for (let i = 0; i < 8; i++) { box(base, 640 + i * 33, -28, 8, 28); g.lineWidth = 5; g.beginPath(); g.arc(660.5 + i * 33, -12, 14.5, 3.14, 0); g.stroke(); } for (let i = 0; i < 9; i++) disc('#ffe6c4', 650 + i * 29, -37, 1.3); } // Stone Arch Bridge
     }
-    else for (let x = 0; x < w;) { const bw = 52 + r() * 60, bh = 120 + r() * 190; tower(x, Math.min(bw, w - x) + 1, bh, .1); if (city === 'nyc' && r() < .5) tank(x + 14, -bh, base); if (r() < .5) { box(base, x + bw * .6, -bh - 12, 12, 12); box(base, x + bw * .5, -bh - 26, 1.2, 26); } x += bw; }
+    else for (let x = 0; x < w;) { const bw = 52 + r() * 60, bh = 120 + r() * 190; tower(x, Math.min(bw, w - x) + 1, bh, .1); if (CITIES[city].tank && r() < .5) tank(x + 14, -bh, base); if (r() < .5) { box(base, x + bw * .6, -bh - 12, 12, 12); box(base, x + bw * .5, -bh - 26, 1.2, 26); } x += bw; }
     g.fillStyle = grad(0, -150, 0, 0, un(S0[2]) + '00', un(S0[2]) + (kind === 'far' ? 'b0' : '70')); g.globalCompositeOperation = 'source-atop'; g.fillRect(0, -150, w, 150); g.globalCompositeOperation = 'source-over';
   }); const o = { c, w, h }; sprites.set(id, o); return o;
 }
@@ -553,16 +562,16 @@ const contact = (x, y, w, h = 7) => { g.fillStyle = grad(0, y, 0, y + h, '#00000
 function scrawl(x, y, w, h, n, seed) { // old tags already in the neighbourhood
   const r = rng(seed); for (let i = 0; i < n; i++) { g.save(); const s = h * (.3 + r() * .35); g.translate(x + r() * (w - s * 2.4), y + r() * (h - s)); g.globalAlpha = .28 + r() * .3; const nm = Array.from({ length: 3 + Math.floor(r() * 2) }, () => pick('AEKNORSTVZ', r)).join(''); const L = layout(nm, 'tag', s * 2.4, s); L.letters.forEach(l => letterShape(g, L, l, Math.max(.8, L.t * .7), pick(['#10151a', '#d9dcd8', '#a3262c', '#26558f'], r))); g.restore(); }
 }
-const wallTex = (x, y, w, h) => { const la = G.city === 'la'; tex(la ? 'grain' : 'brick', x, y, w, h, la ? .3 : .25, la ? .8 : 1); tex('grime', x, y, w, h, .6, la ? .7 : 1); };
+const wallTex = (x, y, w, h) => { const la = CITIES[G.city].stucco; tex(la ? 'grain' : 'brick', x, y, w, h, la ? .3 : .25, la ? .8 : 1); tex('grime', x, y, w, h, .6, la ? .7 : 1); };
 function facade(l, top) {
-  const { x, w } = l; box(l.col, x, -top, w, top); wallTex(x, -top, w, top); const la = G.city === 'la', st = la ? shade(l.col, 1.12) : '#a69c8b';
+  const { x, w } = l; box(l.col, x, -top, w, top); wallTex(x, -top, w, top); const la = CITIES[G.city].stucco, st = la ? shade(l.col, 1.12) : '#a69c8b';
   g.fillStyle = grad(0, -top, 0, 0, '#00000000', '#00000000', '#00000052'); g.fillRect(x, -top, w, top); g.fillStyle = grad(x, 0, x + w, 0, '#ffffff10', '#00000000', '#00000040'); g.fillRect(x, -top, w, top);
   box(shade(st, .72), x - 5, -top - 8, w + 10, 17); box(st, x - 6, -top - 11, w + 12, 4.5); if (!la) for (let k = 4; k < w; k += 9) { box(shade(st, .9), x + k, -top - 2, 4.5, 7); box('#0006', x + k + 4.5, -top - 2, 1.4, 7); } tex('grime', x - 6, -top - 11, w + 12, 20, .4, .9); contact(x, -top + 9, w, 12);
   box('#2a2724', x + w - 11, -top + 9, 3.6, top - 9); box('#ffffff18', x + w - 11, -top + 9, 1, top - 9); return rng(l.r);
 }
 const LITC = ['#ffc987', '#ffd9a6', '#ffb36b', '#dfe8ff'];
 function windows(l, y0, y1, r) {
-  const { x, w } = l, n = Math.max(2, Math.floor((w - 26) / 52)), p = (w - 26) / n, st = G.city === 'la' ? shade(l.col, 1.18) : '#a69c8b';
+  const { x, w } = l, n = Math.max(2, Math.floor((w - 26) / 52)), p = (w - 26) / n, st = CITIES[G.city].stucco ? shade(l.col, 1.18) : '#a69c8b';
   for (let y = y0; y + 62 <= y1; y += 84) for (let i = 0; i < n; i++) {
     const X = x + 13 + i * p + (p - 27) / 2, q = r(), lit = q < .3, W0 = 27, H0 = 48; box(shade(st, .86), X - 4, y - 7, W0 + 8, 7); box('#0005', X - 2, y, W0 + 4, 1.5); box('#17130f', X - 1.5, y - .5, W0 + 3, H0 + 2);
     if (lit) {
@@ -610,7 +619,7 @@ function paintLot(l) {
   const { x, w } = l, C = CITIES[G.city], r0 = rng(l.r + 9); l.lit = [];
   if (l.m) { l.m.draw(x, w, kit(l)); plywood(x + w - 175); l.lit.push([x + w - 25, -105, 10, 9, '#ffb84a']); }
   else if (['wall', 'shop', 'home'].includes(l.k)) {
-    const r = facade(l, l.h); windows(l, -l.h + 34, -112, r); box(G.city === 'la' ? shade(l.col, 1.1) : '#978d7d', x - 2, -110, w + 4, 6); contact(x, -104, w, 10); stain(x + 10, -104, w - 30, 40, .3); box('#6f6a60', x, -12, w, 12); tex('grime', x, -12, w, 12, .4, 1);
+    const r = facade(l, l.h); windows(l, -l.h + 34, -112, r); box(CITIES[G.city].stucco ? shade(l.col, 1.1) : '#978d7d', x - 2, -110, w + 4, 6); contact(x, -104, w, 10); stain(x + 10, -104, w - 30, 40, .3); box('#6f6a60', x, -12, w, 12); tex('grime', x, -12, w, 12, .4, 1);
     if (l.k === 'wall') { box('#55574f', x + 10, -64, 13, 21); box('#0005', x + 21, -64, 2, 21); disc('#8b8f86', x + 16.5, -56, 4); box('#4a4b46', x + 15, -43, 3, 43); box('#7e2a22', x + w - 30, -24, 11, 6); box('#7e2a22', x + w - 26, -22, 3, 22); if (r0() < .7) bags(x + w - 62, r0); }
     else if (l.k === 'home') { door(l, l.door, true); box('#23100f', l.door - 37, -104, 74, 21); text('Crash pad', l.door, -88, 16, '#ff9fb9'); l.lit.push([l.door - 36, -103, 72, 19, '#ff7f9f']); bags(x + 10, r0, 2); box('#77736a', x + w - 40, -40, 20, 30); box('#4a4844', x + w - 38, -38, 16, 12); }
     else { door(l, l.door); awning(l, x + 5, 92, -106, C.card, l.sign); if (r0() < .6) bags(x + 62, r0, 2); }
@@ -625,7 +634,7 @@ function paintLot(l) {
     const D = l.dump; box('#2c5a45', D - 32, -42, 64, 36); g.fillStyle = grad(0, -42, 0, -6, '#ffffff1c', '#0000', '#00000066'); g.fillRect(D - 32, -42, 64, 36); for (let k = 0; k < 6; k++) { box('#0004', D - 26 + k * 10, -38, 1.5, 32); box('#ffffff14', D - 24.5 + k * 10, -38, 1, 32); } poly('#1c1f20', D - 35, -42, D - 30, -51, D + 30, -51, D + 35, -42); box('#ffffff18', D - 30, -51, 60, 1.2); box('#25493a', D - 37, -30, 5, 9); box('#25493a', D + 32, -30, 5, 9); tex('grime', D - 32, -42, 64, 36, .4, 1); scrawl(D - 28, -38, 56, 28, 2, l.r); for (const q of [-26, 26]) disc('#0c0d0e', D + q, -3.5, 3.5); bags(D + 38, r0, 2); box('#6b5638', x + 8, -18, 20, 18); box('#0004', x + 8, -18, 20, 2); box('#8a7350', x + 17, -18, 2, 18);
   } else if (l.k === 'cop') {
     box('#22211f', x, -150, w, 150); wallTex(x, -150, w, 150); box('#000000a0', x, -150, w, 150); chainlink(x, w, 92); box('#8d9593', x, -94, w, 2.6); for (let k = 0; k <= w; k += 52) box('#7d8583', x + k, -96, 2.6, 96); g.strokeStyle = '#8d959380'; g.beginPath(); for (let k = 0; k < w; k += 8) g.arc(x + k, -99, 4, 0, 6.3); g.stroke();
-    if (G.city === 'la') palm(x + 16); car(l.car, 0, 1);
+    if (CITIES[G.city].palm) palm(x + 16); car(l.car, 0, 1);
   } else if (l.t === 'freight') {
     box('#3b3732', x, -9, w, 9); tex('grain', x, -9, w, 9, .3, 1); for (let k = 0; k < w; k += 15) { box('#4a392b', x + k, -5.5, 9, 5.5); box('#0005', x + k + 9, -5.5, 1.4, 5.5); } box('#85796c', x, -8, w, 1.2); box('#4b4540', x, -6.8, w, 1.6); train(l, -7, 'freight'); box('#4b5052', x + 474, -176, 4, 176); box('#1c1f20', x + 466, -184, 20, 32); disc('#ff4a36', x + 476, -175, 4.6); disc('#2b1512', x + 476, -161, 4.6); l.lit.push([x + 471, -180, 10, 10, '#ff5a44']);
   } else if (l.t === 'el') {
@@ -639,7 +648,7 @@ function paintLot(l) {
 }
 function lotSprite(l) {
   let q = sprites.get(l); if (q) { sprites.delete(l); sprites.set(l, q); return q; }
-  const top = { wall: l.h + 16, shop: l.h + 16, home: l.h + 16, roof: l.h + 122, board: l.h + 126, alley: 256, cop: G.city === 'la' ? 280 : 152, mark: l.m?.h, transit: l.t === 'subway' ? 98 : l.t === 'el' ? 268 : 188 }[l.k], k = Math.min(2.4, G.cam.s * dpr), m = 8, c = mk((l.w + m * 2) * k, top * k);
+  const top = { wall: l.h + 16, shop: l.h + 16, home: l.h + 16, roof: l.h + 122, board: l.h + 126, alley: 256, cop: CITIES[G.city].palm ? 280 : 152, mark: l.m?.h, transit: l.t === 'subway' ? 98 : l.t === 'el' ? 268 : 188 }[l.k], k = Math.min(2.4, G.cam.s * dpr), m = 8, c = mk((l.w + m * 2) * k, top * k);
   paintTo(c, () => { g.scale(k, k); g.translate(-l.x + m, top); paintLot(l); }); q = { c, x: l.x - m, y: -top, w: l.w + m * 2, h: top }; sprites.set(l, q);
   let n = 0; for (const key of sprites.keys()) if (typeof key === 'object') n++; if (n > 14) for (const key of sprites.keys()) if (typeof key === 'object') { sprites.delete(key); break; } return q;
 }
@@ -735,7 +744,7 @@ function draw() {
   for (const l of lots) if (l.t === 'subway') { const q = tunnelSprite(l); g.drawImage(q.c, q.x, q.y, q.w, q.h); for (const X of [l.x + 26, l.x + l.w - 26]) { box('#33322e', X - 16, 0, 32, UNDER - 130); box('#191a19', X - 12, 0, 24, UNDER - 128); } }
   W.ladders.forEach(l => vis(l.x) && ladder(l));
   for (const p of W.spots) if (vis(p.x, 200)) { const x = p.x - p.w / 2;
-    if (p.t === 'wall' || p.t === 'roof') { const r = rng(p.x | 0); g.globalAlpha = .62; for (let k = 0; k < 4; k++) box(['#a29f93', '#989589', '#aaa69a', '#908d82'][k], x - 4 + k * p.w * .25, p.y - 3 - r() * 4, p.w * .25 + 5, p.h + 5 + r() * 5); g.globalAlpha = 1; if (G.city !== 'la') tex('brick', x - 4, p.y - 6, p.w + 9, p.h + 14, .25, .5); }
+    if (p.t === 'wall' || p.t === 'roof') { const r = rng(p.x | 0); g.globalAlpha = .62; for (let k = 0; k < 4; k++) box(['#a29f93', '#989589', '#aaa69a', '#908d82'][k], x - 4 + k * p.w * .25, p.y - 3 - r() * 4, p.w * .25 + 5, p.h + 5 + r() * 5); g.globalAlpha = 1; if (!CITIES[G.city].stucco) tex('brick', x - 4, p.y - 6, p.w + 9, p.h + 14, .25, .5); }
     if (p.art) g.drawImage(p.art, x, p.y, p.w, p.h); }
   for (const c of W.cans) if (!c.got && vis(c.x)) { const y = c.lvl.y; g.fillStyle = grad(c.x - 3, 0, c.x + 3, 0, '#8d9396', '#eef1f2', '#7b8184'); g.fillRect(c.x - 3, y - 13, 6, 12); box('#d2365f', c.x - 3, y - 10, 6, 6); box('#f0f0ec', c.x - 1.6, y - 16, 3.2, 3); g.fillStyle = grad(c.x + 5, 0, c.x + 11, 0, '#8d9396', '#eef1f2', '#7b8184'); g.fillRect(c.x + 5, y - 13, 6, 12); box('#2f7fae', c.x + 5, y - 10, 6, 6); }
   if (live) { W.peds.forEach(p => vis(p.x) && person(p)); W.cops.forEach(c => vis(c.x) && person(c)); if (!P.hid) person(P); W.cars.forEach(k => vis(k.x, 120) && car(k.x, 58, k.dir)); }
@@ -752,7 +761,7 @@ function draw() {
   g.globalCompositeOperation = 'source-over';
   if (live && G.heli !== undefined) { const x = G.heli, y = Math.min(T + 130, P.y - 200), k = Math.abs(Math.sin(G.t * 34)); g.fillStyle = '#0b0e10'; g.beginPath(); g.ellipse(x, y, 22, 9, 0, 0, 7); g.fill(); poly('#0b0e10', x - 14, y - 6, x - 66, y - 4, x - 66, y - 1, x - 12, y + 5); poly('#0b0e10', x - 60, y - 3, x - 70, y - 14, x - 64, y - 14, x - 54, y - 3); box('#0b0e10', x - 14, y + 11, 30, 1.4); box('#0b0e10', x - 2, y - 14, 3, 7); g.globalAlpha = .5; box('#0b0e10', x - 48 * k, y - 15, 96 * k, 1.4); g.globalAlpha = 1; if (G.t % 1 < .12) glow(x - 66, y - 12, 10, '#ff3a30'); }
   if (C.snow && T < 0) { for (let i = 0; i < 130; i++) { const r = rng(i + 1), z = .4 + r() * 1.4, X = (r() * 900 + Math.sin(G.t * .8 + i) * 10 - c.x * (z - .4)) % (R - L), x = L + (X + (R - L)) % (R - L), y = T + (r() * 900 + G.t * 26 * z) % (60 - T); g.globalAlpha = .3 + z * .3; disc('#eef3f7', x, y, z * .85); } g.globalAlpha = 1; }
-  if (G.city === 'chi' && T < 0) { g.strokeStyle = '#cfd8e026'; g.lineWidth = .8; g.beginPath(); for (let i = 0; i < 90; i++) { const r = rng(i + 5), x = L + ((r() * 800 - c.x) % (R - L) + (R - L)) % (R - L), y = T + (r() * 900 + G.t * (560 + r() * 160)) % (60 - T); g.moveTo(x, y); g.lineTo(x - 2.4, Math.min(y + 17, 62)); } g.stroke(); }
+  if (C.rain && T < 0) { g.strokeStyle = '#cfd8e026'; g.lineWidth = .8; g.beginPath(); for (let i = 0; i < 90; i++) { const r = rng(i + 5), x = L + ((r() * 800 - c.x) % (R - L) + (R - L)) % (R - L), y = T + (r() * 900 + G.t * (560 + r() * 160)) % (60 - T); g.moveTo(x, y); g.lineTo(x - 2.4, Math.min(y + 17, 62)); } g.stroke(); }
   if (live) { const p = G.near?.spot; if (p && !pn && G.mode === 'play' && !(p.art && p.art.full)) { g.strokeStyle = '#ffffffd0'; g.lineWidth = 1.6; const x = p.x - p.w / 2, y = p.y, q = 8; g.beginPath(); for (const [a, b, i, j] of [[x, y, 1, 1], [x + p.w, y, -1, 1], [x, y + p.h, 1, -1], [x + p.w, y + p.h, -1, -1]]) { g.moveTo(a + i * q, b); g.lineTo(a, b); g.lineTo(a, b + j * q); } g.stroke(); }
     for (const c of W.cans) if (!c.got && Math.abs(c.x - P.x) < 190 && c.lvl === P.lvl) { g.globalAlpha = .55 + Math.sin(G.t * 4) * .35; text('▾', c.x + 4, c.lvl.y - 22, 16, '#fff'); g.globalAlpha = 1; }
     if (P.hid) { g.globalAlpha = .85; text('Hidden', P.x, P.y - 66, 14, P.seenHide ? '#ff5a4a' : '#e8efe6'); g.globalAlpha = 1; } [...W.peds, ...W.cops].forEach(a => vis(a.x) && bubble(a)); }
@@ -790,17 +799,18 @@ function modal(title, body, btns, art) {
 const para = (b, ...t) => t.forEach(s => { const p = document.createElement('p'); if (Array.isArray(s)) { p.className = 'r'; s.forEach(x => { const e = document.createElement('span'); e.textContent = x; p.append(e); }); } else p.textContent = s; b.append(p); });
 function help() {
   const was = G.mode; if (was === 'play') G.mode = 'pause';
-  modal('How to get up', b => para(b, 'Drag anywhere to walk, push further to run. Fire escapes and stairs take you to rooftops, train platforms and the subway.', 'Stand at a wall, train or cop car and hit Paint. Trace the letters. Tags are quick. Pieces and wildstyles take longer and pay far more.', 'Flashlights are cops. A ring over someone\'s head means they have noticed. If a pedestrian\'s ring fills, they call it in.', 'Walk past cops. If you sprint close behind one, they hear you and turn around.', 'Break line of sight, then hide in a doorway or behind a dumpster. Every roof has two ladders.', 'Every neighborhood has a real landmark. The plywood beside it pays triple.', 'Get back to the crash pad to bank your points with a bonus. Get caught and you lose half.', `All City: ${NEED} spots in all five districts, including ${NEED_TRAIN} train cars and ${NEED_COP} cop cars. Take all four cities to go All Country.`), [[was === 'play' ? 'Hit the street' : 'Got it', () => { if (was === 'play') G.mode = 'play'; }, true]]);
+  modal('How to get up', b => para(b, 'Drag anywhere to walk, push further to run. Fire escapes and stairs take you to rooftops, train platforms and the subway.', 'Stand at a wall, train or cop car and hit Paint. Trace the letters. Tags are quick. Pieces and wildstyles take longer and pay far more.', 'Flashlights are cops. A ring over someone\'s head means they have noticed. If a pedestrian\'s ring fills, they call it in.', 'Walk past cops. If you sprint close behind one, they hear you and turn around.', 'Break line of sight, then hide in a doorway or behind a dumpster. Every roof has two ladders.', 'Every neighborhood has a real landmark. The plywood beside it pays triple.', 'Get back to the crash pad to bank your points with a bonus. Get caught and you lose half.', `All City: ${NEED} spots in all five districts, including ${NEED_TRAIN} train cars and ${NEED_COP} cop cars. Win every city in a region to own the region. Win all 30 to go All Country.`), [[was === 'play' ? 'Hit the street' : 'Got it', () => { if (was === 'play') G.mode = 'play'; }, true]]);
 }
 const goal = (b, c) => { const p = progress(c); CITIES[c].districts.forEach((n, i) => para(b, [n, p.d[i] >= NEED ? 'Yours' : p.d[i] + ' of ' + NEED])); para(b, ['Train cars', Math.min(p.train, NEED_TRAIN) + ' of ' + NEED_TRAIN], ['Cop cars', Math.min(p.cop, NEED_COP) + ' of ' + NEED_COP], ['Landmarks (bonus)', p.mark + ' of 5']); };
 function pause() { if (G.mode !== 'play') return; G.mode = 'pause'; inp.x = inp.y = 0; stick = null; modal(CITIES[G.city].name, b => goal(b, G.city), [['Keep going', () => G.mode = 'play', true], ['Sound ' + (S.snd ? 'off' : 'on'), () => { sound(); G.mode = 'play'; }], ['End the night here', () => { G.mode = 'play'; endNight('quit'); }]]); }
 function endNight(why) {
   if (G.paint) closePaint(); G.mode = 'over'; stick = null; inp.x = inp.y = 0; $('acts').hidden = true; if (snd.ac) { level(snd.siren, 0); level(snd.spray, 0); }
-  const k = { bust: .5, home: G.unseen ? 1.25 : 1.1, dawn: 1, quit: 1 }[why], bank = Math.round(G.carry * k), country = Object.keys(CITIES).every(c => S.crown[c]), firstCountry = country && !S.country; if (country) S.country = true;
+  const k = { bust: .5, home: G.unseen ? 1.25 : 1.1, dawn: 1, quit: 1 }[why], bank = Math.round(G.carry * k), country = Object.keys(CITIES).every(c => S.crown[c]), firstCountry = country && !S.country2, reg = CITIES[G.city].region, firstRegion = inRegion(reg).every(c => S.crown[c]) && !(S.regions ||= {})[reg]; if (country) S.country2 = true; if (firstRegion) S.regions[reg] = true;
   const before = S.rep; S.rep += bank; S.carry = 0; save(); buzz('heavy'); if (why === 'bust') tone(300, .6, .3, 'sawtooth', 70);
   const last = G.log.length ? Object.values(done(G.city)).sort((a, b) => b.pts - a.pts)[0] : null;
-  modal(firstCountry ? 'All Country!' : { bust: 'Busted', home: 'Home safe', dawn: 'The sun is up', quit: 'Night over' }[why], b => {
-    if (firstCountry) para(b, 'New York, Los Angeles, Chicago, Minneapolis. Every city runs your name.');
+  modal(firstCountry ? 'All Country!' : firstRegion ? 'All ' + reg + '!' : { bust: 'Busted', home: 'Home safe', dawn: 'The sun is up', quit: 'Night over' }[why], b => {
+    if (firstCountry) para(b, 'Thirty cities, coast to coast. Every one of them runs your name.');
+    else if (firstRegion) para(b, 'You run every city in this region: ' + inRegion(reg).map(c => CITIES[c].name).join(', ') + '.');
     para(b, ['Spots hit', G.log.length], ['Points earned', fmt(G.carry)], [{ bust: 'Lost to the cops', home: G.unseen ? 'Ghost bonus, never noticed' : 'Made it home bonus', dawn: 'No bonus after dawn', quit: 'No bonus' }[why], (bank === G.carry ? '' : bank < G.carry ? '−' : '+') + fmt(Math.abs(bank - G.carry))], ['Total rep', fmt(S.rep)]);
     for (const s of ['piece', 'wild']) if (before < STYLES[s].unlock && S.rep >= STYLES[s].unlock) para(b, STYLES[s].name + ' unlocked.'); goal(b, G.city);
   }, [['Go out again', () => { G.snap = true; startNight(G.city); }, true], ['Change city', menu]], last);
@@ -810,8 +820,9 @@ function sound() { S.snd = !S.snd; save(); if (snd.ac) level(snd.out, S.snd ? .5
 function drawLogo() { const c = $('logo'), r = c.getBoundingClientRect(), q = Math.min(3, devicePixelRatio || 1); if (!r.width) return; c.width = r.width * q; c.height = r.height * q; const k = c.getContext('2d'); k.scale(q, q); k.save(); k.translate(r.width * .02, 0); renderArt(k, layout('ALL', 'piece', r.width * .62, r.height * .52), PALS[2], STYLES.piece.layers); k.translate(r.width * .14, r.height * .44); renderArt(k, layout('CITY', 'piece', r.width * .82, r.height * .56), PALS[0], STYLES.piece.layers); k.restore(); }
 function drawMenu() {
   drawLogo(); $('tagName').value = S.name; artInto($('tagView'), { n: S.name, s: S.rep >= STYLES.wild.unlock ? 'wild' : S.rep >= STYLES.piece.unlock ? 'piece' : 'throw', p: S.pal });
-  const box = $('cities'); box.textContent = ''; for (const id in CITIES) { const C = CITIES[id], p = progress(id), b = document.createElement('button'); b.id = 'go-' + id; b.style.background = C.card; const n = document.createElement('b'), e = document.createElement('em'), s = document.createElement('span'); n.textContent = C.name; e.textContent = S.crown[id] ? 'All City' : p.d.reduce((a, v) => a + Math.min(v, NEED), 0) + ' of ' + NEED * 5; s.innerHTML = p.d.map(v => `<i style="--p:${Math.min(100, v / NEED * 100)}%"></i>`).join(''); b.append(n, e, s); b.onclick = () => { audioOn(); G.snap = true; startNight(id); }; box.append(b); }
-  const n = Object.keys(CITIES).filter(c => S.crown[c]).length; $('country').textContent = `${fmt(S.rep)} rep. ${n === 4 ? 'You are All Country.' : `All Country: ${n} of 4 cities.`}`; $('sndBtn').textContent = 'Sound ' + (S.snd ? 'on' : 'off');
+  const region = REGIONS.includes(S.region) ? S.region : 'Northeast', rb = $('regions'); rb.textContent = ''; REGIONS.forEach((q, i) => { const b = document.createElement('button'), n = document.createElement('small'), a = inRegion(q); b.id = 'reg-' + i; b.setAttribute('aria-pressed', q === region); b.textContent = q; n.textContent = a.filter(c => S.crown[c]).length + ' of ' + a.length; b.append(n); b.onclick = () => { S.region = q; save(); drawMenu(); }; rb.append(b); });
+  const box = $('cities'); box.textContent = ''; for (const id of inRegion(region)) { const C = CITIES[id], p = progress(id), b = document.createElement('button'); b.id = 'go-' + id; b.style.background = C.card; const n = document.createElement('b'), e = document.createElement('em'), s = document.createElement('span'); n.textContent = C.name; e.textContent = S.crown[id] ? 'All City' : p.d.reduce((a, v) => a + Math.min(v, NEED), 0) + ' of ' + NEED * 5; s.innerHTML = p.d.map(v => `<i style="--p:${Math.min(100, v / NEED * 100)}%"></i>`).join(''); b.append(n, e, s); b.onclick = () => { audioOn(); G.snap = true; startNight(id); }; box.append(b); }
+  const n = Object.keys(CITIES).filter(c => S.crown[c]).length; $('country').textContent = `${fmt(S.rep)} rep. ${n === ALL.length ? 'You are All Country.' : `All Country: ${n} of ${ALL.length} cities.`}`; $('sndBtn').textContent = 'Sound ' + (S.snd ? 'on' : 'off');
 }
 $('tagName').oninput = e => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7); e.target.value = v; if (v.length >= 2) { S.name = v; save(); artInto($('tagView'), { n: v, s: S.rep >= STYLES.piece.unlock ? 'piece' : 'throw', p: S.pal }); } };
 $('tagName').onblur = e => { e.target.value = S.name; window.scrollTo(0, 0); }; $('tagName').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
@@ -845,5 +856,5 @@ function frame(t) {
 W = buildCity(G.city); W.cops = W.peds = W.cars = []; resize(); G.snap = true; menu();
 document.fonts?.ready.then(() => G.mode === 'menu' && drawMenu());
 requestAnimationFrame(frame);
-window.allCity = { G, S, get W() { return W; }, get P() { return P; }, inp, act, update, renderArt, layout, PALS, draw }; // for tests
+window.allCity = { G, S, get W() { return W; }, get P() { return P; }, inp, act, update, renderArt, layout, PALS, draw, startNight }; // for tests
 }

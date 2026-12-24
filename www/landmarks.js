@@ -20,7 +20,7 @@ const LANDMARKS = (() => {
   const cable = (g, c, lw, ...p) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(p[0], p[1]); if (p.length === 6) g.quadraticCurveTo(p[2], p[3], p[4], p[5]); else g.lineTo(p[2], p[3]); g.stroke(); };
 
   return {
-    w: W,
+    w: W, kit: { hole, arch, gothic, archWin, block, cornice, grid, tree, bulbs, marquee, blade, steps, cable },
     nyc: [
       { name: 'Yankee Stadium', h: 300, draw(x, w, k) {
         const { g } = k, c = '#cdbf9f'; for (const X of [x + 70, x + 380]) { k.box('#6a7072', X - 2, -278, 4, 100); k.box('#3c4244', X - 30, -292, 60, 26); for (let i = 0; i < 18; i++) k.disc('#fbfdff', X - 25 + i % 6 * 10, -286 + Math.floor(i / 6) * 7, 2.7); k.lit(X - 30, -292, 60, 26, '#f4f9ff'); }
