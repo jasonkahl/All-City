@@ -840,10 +840,11 @@ function lights(L, R, T, B, s, lots, lamps) {
   c.globalAlpha = 1; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(lm, 0, 0, lm.width * 4, lm.height * 4); g.globalCompositeOperation = 'source-over';
 }
 const TORCH = 37.4; // flashlight height, in the officer's hand
+const ZOOM = 1.15, AHEAD = 42; // camera closeness, and how far it looks past you
 const beam = () => G.paint?.live ? 210 : 165;
 function draw() {
-  const C = CITIES[G.city], port = vh > vw, base = Math.min(vw / 392, vh / (port ? 640 : 400)), c = G.cam, pn = !!G.paint, land = !port && vh <= 560, s = c.s = base, ax = pn && land ? vw * .21 : vw / 2, ay = pn ? (land ? vh * .8 : vh * .385) : vh * (port ? .63 : .74);
-  c.ax = lerp(c.ax ?? ax, ax, .15); c.ay = lerp(c.ay ?? ay, ay, .15); const tx = G.mode === 'menu' ? 900 + (G.t * 16) % (W.w - 1800) : P.x + (pn ? 0 : P.dir * 26), ty = G.mode === 'menu' ? 0 : P.y;
+  const C = CITIES[G.city], port = vh > vw, base = ZOOM * Math.min(vw / 392, vh / (port ? 640 : 400)), c = G.cam, pn = !!G.paint, land = !port && vh <= 560, s = c.s = base, ax = pn && land ? vw * .21 : vw / 2, ay = pn ? (land ? vh * .8 : vh * .385) : vh * (port ? .63 : .74);
+  c.ax = lerp(c.ax ?? ax, ax, .15); c.ay = lerp(c.ay ?? ay, ay, .15); const tx = G.mode === 'menu' ? 900 + (G.t * 16) % (W.w - 1800) : P.x + (pn ? 0 : P.dir * AHEAD), ty = G.mode === 'menu' ? 0 : P.y;
   if (G.snap || Math.abs(c.x - tx) > 900) { c.x = tx; c.y = ty; G.snap = false; } c.x = lerp(c.x, tx, .09); c.y = lerp(c.y, ty, .1); const say = G.mode === 'menu' ? vh * .47 : c.ay, half = vw / 2 / s; if (G.mode === 'play' && !pn) c.x = clamp(c.x, half, W.w - half);
   const L = c.x - c.ax / s, R = L + vw / s, T = c.y - say / s, B = T + vh / s, world = () => g.setTransform(dpr * s, 0, 0, dpr * s, -L * s * dpr, -T * s * dpr), vis = (x, m = 60) => x > L - m && x < R + m, live = G.mode !== 'menu';
   world(); if (T < 0) sky(L, R, Math.min(T, -200)); const lots = W.lots.filter(l => l.x < R + 40 && l.x + l.w > L - 40), lamps = []; for (let x = Math.floor(L / 340) * 340 - 170; x < R + 240; x += 340) if (!W.lots.some(l => l.m && x > l.x + 10 && x < l.x + l.w - 20)) lamps.push(x);
